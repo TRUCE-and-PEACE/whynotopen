@@ -95,16 +95,21 @@ export default function App() {
       </header>
       <main className="flex-1">{page}</main>
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 font-mono text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <a href={REPO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 hover:text-fg">
-            {Icon.github} github.com/TRUCE-and-PEACE/opengadget.dev
-          </a>
-          <div className="flex items-center gap-5">
-            <a href="https://linktr.ee/yv_3000" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-fg">
-              {Icon.linktree} by @yv_3000
+        <div className="mx-auto max-w-6xl px-5 py-8">
+          <div className="flex flex-col gap-3 font-mono text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+            <a href={REPO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 hover:text-fg">
+              {Icon.github} github.com/TRUCE-and-PEACE/opengadget.dev
             </a>
-            <span>MIT License</span>
+            <div className="flex items-center gap-5">
+              <a href="https://linktr.ee/yv_3000" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-fg">
+                {Icon.linktree} by @yv_3000
+              </a>
+              <span>MIT License</span>
+            </div>
           </div>
+          <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-muted">
+            OpenGadget.dev is an independent, non-commercial, student-run open-source project. It is not affiliated with, endorsed by, or connected to OpenGadget.com or OpenGadget LLC in any way.
+          </p>
         </div>
       </footer>
     </div>

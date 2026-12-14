@@ -75,6 +75,14 @@ export function Home({ q, onResetSearch }: { q: string; onResetSearch: () => voi
           </ol>
         </div>
       </section>
+
+      <section aria-label="Independent project notice" className="border-t border-line">
+        <div className="mx-auto max-w-6xl px-5 py-6">
+          <p className="text-sm leading-relaxed text-muted">
+            OpenGadget.dev is an independent, non-commercial, student-run open-source project. It is not affiliated with, endorsed by, or connected to OpenGadget.com or OpenGadget LLC in any way.
+          </p>
+        </div>
+      </section>
     </>
   )
 }
