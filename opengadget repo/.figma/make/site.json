@@ -1,0 +1,10 @@
+{
+  "description": "Browse developer tools and copy one-line install commands for easy, sudo-free setup on macOS, Linux, and Windows.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

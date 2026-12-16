@@ -22,10 +22,10 @@ export type Tool = {
   cheat?: Block[]
 }
 
-export const SITE = 'https://opengadget.dev'
-export const HOST = 'opengadget.dev'
-export const REPO = 'https://github.com/TRUCE-and-PEACE/opengadget.dev'
-export const TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/og-tools'
+export const SITE = 'https://[NEW DOMAIN]'
+export const HOST = '[NEW DOMAIN]'
+export const REPO = 'https://github.com/TRUCE-and-PEACE/yvtools'
+export const TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/yvtools-tools'
 
 export const safeUrl = (url: string): string => (/^https?:\/\//i.test(url) ? url : REPO)
 

@@ -21,9 +21,9 @@ webi_download() {
   mkdir -p "$WEBI_TMP_DIR" "$WEBI_BIN_DIR"
   printf 'Downloading %s (%s)...\n' "$WEBI_PKG" "$WEBI_TAG"
   if command -v curl >/dev/null 2>&1; then
-    curl --proto '=https' --tlsv1.2 -fsSL -A 'opengadget.dev/1.0' "$WEBI_PKG_URL" -o "$WEBI_ARCHIVE"
+    curl --proto '=https' --tlsv1.2 -fsSL -A '[NEW DOMAIN]/1.0' "$WEBI_PKG_URL" -o "$WEBI_ARCHIVE"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$WEBI_ARCHIVE" --user-agent='opengadget.dev/1.0' "$WEBI_PKG_URL"
+    wget -qO "$WEBI_ARCHIVE" --user-agent='[NEW DOMAIN]/1.0' "$WEBI_PKG_URL"
   else
     printf 'error: curl or wget is required\n' >&2
     exit 1
@@ -58,7 +58,7 @@ webi_path_add() {
       continue
     fi
     if [ -f "$_rc" ] || [ "$_rc" = "$HOME/.profile" ]; then
-      printf '\n# Generated for envman / opengadget.dev. Do not edit.\n%s\n' "$_src" >> "$_rc"
+      printf '\n# Generated for envman / [NEW DOMAIN]. Do not edit.\n%s\n' "$_src" >> "$_rc"
     fi
   done
 }

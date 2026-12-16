@@ -7,12 +7,12 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
-export function injectOgTags(html, tool, origin = 'https://opengadget.dev') {
+export function injectOgTags(html, tool, origin = 'https://[NEW DOMAIN]') {
   if (!tool || typeof tool.name !== 'string') return html
 
   const safeOrigin = String(origin).replace(/\/+$/, '')
   const pageTitle = escapeHtml(`${tool.name} · OG`)
-  const title = escapeHtml(`${tool.name} · opengadget.dev`)
+  const title = escapeHtml(`${tool.name} · [NEW DOMAIN]`)
   const description = escapeHtml(tool.tagline || `${tool.name} one-line installer`)
   const url = escapeHtml(`${safeOrigin}/${tool.name}`)
 

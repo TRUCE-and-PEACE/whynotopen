@@ -75,14 +75,6 @@ export function Home({ q, onResetSearch }: { q: string; onResetSearch: () => voi
           </ol>
         </div>
       </section>
-
-      <section aria-label="Independent project notice" className="border-t border-line">
-        <div className="mx-auto max-w-6xl px-5 py-6">
-          <p className="text-sm leading-relaxed text-muted">
-            OpenGadget.dev is an independent, non-commercial, student-run open-source project. It is not affiliated with, endorsed by, or connected to OpenGadget.com or OpenGadget LLC in any way.
-          </p>
-        </div>
-      </section>
     </>
   )
 }
@@ -124,22 +116,22 @@ export function Detail({ tool, initialVersion }: { tool: Tool; initialVersion?: 
     : m === 'brew'
       ? `brew install ${tool.brew}`
       : m === 'wget'
-        ? `wget -qO- opengadget.dev/${spec} | sh`
+        ? `wget -qO- [NEW DOMAIN]/${spec} | sh`
         : m === 'bash'
-          ? `curl -sSL opengadget.dev/${spec} | bash`
+          ? `curl -sSL [NEW DOMAIN]/${spec} | bash`
           : m === 'zsh'
-            ? `curl -sSL opengadget.dev/${spec} | zsh`
+            ? `curl -sSL [NEW DOMAIN]/${spec} | zsh`
             : installCmd(tool.name, os, version)
   const updateCmd = crossHit
     ? crossHit.updateCmd()
     : m === 'brew'
       ? `brew upgrade ${tool.brew}`
       : m === 'wget'
-        ? `wget -qO- opengadget.dev/${tool.name} | sh`
+        ? `wget -qO- [NEW DOMAIN]/${tool.name} | sh`
         : m === 'bash'
-          ? `curl -sSL opengadget.dev/${tool.name} | bash`
+          ? `curl -sSL [NEW DOMAIN]/${tool.name} | bash`
           : m === 'zsh'
-            ? `curl -sSL opengadget.dev/${tool.name} | zsh`
+            ? `curl -sSL [NEW DOMAIN]/${tool.name} | zsh`
             : installCmd(tool.name, os)
   const win = os === 'windows'
   const verSuffix = version === 'stable' || version === 'beta' ? tool.version : version
@@ -295,7 +287,7 @@ export function NotFound({ path }: { path: string }) {
       <p className="font-mono text-sm text-accent">404</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">No tool at {path}</h1>
       <div className="mx-auto mt-6 max-w-md rounded-lg border border-line bg-panel p-4 text-left font-mono text-sm">
-        <p className="text-muted">$ curl -sS opengadget.dev{path} | sh</p>
+        <p className="text-muted">$ curl -sS [NEW DOMAIN]{path} | sh</p>
         <p className="mt-1 text-red-500">error: '{path.slice(1)}' not found in catalog</p>
       </div>
       <div className="mt-8 flex justify-center gap-2">
