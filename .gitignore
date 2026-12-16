@@ -4,6 +4,6 @@ dist/
 frontend/src/catalog.generated.json
 functions/_lib/generated-registry.js
 frontend/public/catalog.json
-yvtools repo/
+opengadget repo/
 .env
 .dev.vars
