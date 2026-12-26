@@ -116,22 +116,22 @@ export function Detail({ tool, initialVersion }: { tool: Tool; initialVersion?: 
     : m === 'brew'
       ? `brew install ${tool.brew}`
       : m === 'wget'
-        ? `wget -qO- [NEW DOMAIN]/${spec} | sh`
+        ? `wget -qO- whynotopen.com/${spec} | sh`
         : m === 'bash'
-          ? `curl -sSL [NEW DOMAIN]/${spec} | bash`
+          ? `curl -sSL whynotopen.com/${spec} | bash`
           : m === 'zsh'
-            ? `curl -sSL [NEW DOMAIN]/${spec} | zsh`
+            ? `curl -sSL whynotopen.com/${spec} | zsh`
             : installCmd(tool.name, os, version)
   const updateCmd = crossHit
     ? crossHit.updateCmd()
     : m === 'brew'
       ? `brew upgrade ${tool.brew}`
       : m === 'wget'
-        ? `wget -qO- [NEW DOMAIN]/${tool.name} | sh`
+        ? `wget -qO- whynotopen.com/${tool.name} | sh`
         : m === 'bash'
-          ? `curl -sSL [NEW DOMAIN]/${tool.name} | bash`
+          ? `curl -sSL whynotopen.com/${tool.name} | bash`
           : m === 'zsh'
-            ? `curl -sSL [NEW DOMAIN]/${tool.name} | zsh`
+            ? `curl -sSL whynotopen.com/${tool.name} | zsh`
             : installCmd(tool.name, os)
   const win = os === 'windows'
   const verSuffix = version === 'stable' || version === 'beta' ? tool.version : version
@@ -287,7 +287,7 @@ export function NotFound({ path }: { path: string }) {
       <p className="font-mono text-sm text-accent">404</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">No tool at {path}</h1>
       <div className="mx-auto mt-6 max-w-md rounded-lg border border-line bg-panel p-4 text-left font-mono text-sm">
-        <p className="text-muted">$ curl -sS [NEW DOMAIN]{path} | sh</p>
+        <p className="text-muted">$ curl -sS whynotopen.com{path} | sh</p>
         <p className="mt-1 text-red-500">error: '{path.slice(1)}' not found in catalog</p>
       </div>
       <div className="mt-8 flex justify-center gap-2">

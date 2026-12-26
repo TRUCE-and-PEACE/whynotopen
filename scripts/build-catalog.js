@@ -7,7 +7,7 @@ import { injectOgTags } from '../functions/_lib/og.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
-const DEFAULT_TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/yvtools-tools.git'
+const DEFAULT_TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/whynotopen-tools.git'
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const REPO_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/
 const RESERVED_DIRS = new Set(['node_modules', 'dist', 'frontend', 'functions', 'scripts'])
@@ -146,17 +146,17 @@ function parseReleasesConf(content) {
 }
 
 function resolveToolsSource() {
-  const localDir = process.env.YVTOOLS_TOOLS_DIR?.trim()
+  const localDir = process.env.WHYNOTOPEN_TOOLS_DIR?.trim()
   if (localDir) {
     return { dir: path.resolve(localDir), cleanup: () => {} }
   }
 
-  const repoUrl = process.env.YVTOOLS_TOOLS_REPO?.trim() || DEFAULT_TOOLS_REPO
+  const repoUrl = process.env.WHYNOTOPEN_TOOLS_REPO?.trim() || DEFAULT_TOOLS_REPO
   if (!/^https:\/\//i.test(repoUrl)) {
-    throw new Error(`YVTOOLS_TOOLS_REPO must be an https:// URL (got: ${repoUrl})`)
+    throw new Error(`WHYNOTOPEN_TOOLS_REPO must be an https:// URL (got: ${repoUrl})`)
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yvtools-tools-'))
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'whynotopen-tools-'))
   try {
     execFileSync('git', ['clone', '--branch', 'main', repoUrl, tmpDir], {
       stdio: 'pipe',
@@ -318,7 +318,7 @@ function buildOgPages(catalog) {
   for (const tool of catalog) {
     const toolDir = path.join(distDir, tool.name)
     fs.mkdirSync(toolDir, { recursive: true })
-    const html = injectOgTags(baseHtml, tool, 'https://[NEW DOMAIN]')
+    const html = injectOgTags(baseHtml, tool, 'https://whynotopen.com')
     fs.writeFileSync(path.join(toolDir, 'index.html'), html, 'utf8')
   }
   console.log(`Generated static OG pages for ${catalog.length} tool(s) in dist/`)

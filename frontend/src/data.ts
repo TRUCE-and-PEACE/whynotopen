@@ -22,10 +22,10 @@ export type Tool = {
   cheat?: Block[]
 }
 
-export const SITE = 'https://[NEW DOMAIN]'
-export const HOST = '[NEW DOMAIN]'
-export const REPO = 'https://github.com/TRUCE-and-PEACE/yvtools'
-export const TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/yvtools-tools'
+export const SITE = 'https://whynotopen.com'
+export const HOST = 'whynotopen.com'
+export const REPO = 'https://github.com/TRUCE-and-PEACE/whynotopen'
+export const TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/whynotopen-tools'
 
 export const safeUrl = (url: string): string => (/^https?:\/\//i.test(url) ? url : REPO)
 

@@ -17,7 +17,7 @@ $WEBI_EXTRACT_DIR = Join-Path $WEBI_TMP_DIR "extract"
 function Webi-Download {
   New-Item -ItemType Directory -Force -Path $WEBI_TMP_DIR, $WEBI_BIN_DIR | Out-Null
   Write-Host "Downloading $WEBI_PKG ($WEBI_TAG)..."
-  Invoke-WebRequest -Uri $WEBI_PKG_URL -OutFile $WEBI_ARCHIVE -Headers @{ 'User-Agent' = '[NEW DOMAIN]/1.0' } -UseBasicParsing
+  Invoke-WebRequest -Uri $WEBI_PKG_URL -OutFile $WEBI_ARCHIVE -Headers @{ 'User-Agent' = 'whynotopen.com/1.0' } -UseBasicParsing
 }
 
 function Webi-Extract {

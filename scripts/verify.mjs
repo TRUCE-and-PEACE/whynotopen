@@ -26,7 +26,7 @@ assert.equal(
 // 2. Validate dist artifacts
 const distIndex = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8')
 assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'catalog.json')), 'dist/catalog.json must exist')
-assert.match(distIndex, /<title>yvtools<\/title>/)
+assert.match(distIndex, /<title>whynotopen<\/title>/)
 
 // 3. Validate dual-routing in functions/[[path]].js
 {
@@ -38,7 +38,7 @@ assert.match(distIndex, /<title>yvtools<\/title>/)
     next: async () => new Response(distIndex, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
   })
   assert.equal(res.status, 200)
-  assert.match(await res.text(), /<title>yvtools<\/title>/)
+  assert.match(await res.text(), /<title>whynotopen<\/title>/)
 }
 
 {
@@ -50,7 +50,7 @@ assert.match(distIndex, /<title>yvtools<\/title>/)
     next: async () => new Response('should not reach static', { status: 500 }),
   })
   assert.equal(res.status, 400)
-  assert.match(await res.text(), /Usage: curl -sS https:\/\/\[NEW DOMAIN\]\/<tool> \| sh/)
+  assert.match(await res.text(), /Usage: curl -sS https:\/\/whynotopen\.com\/<tool> \| sh/)
 }
 
 {
@@ -92,12 +92,12 @@ assert.match(distIndex, /<title>yvtools<\/title>/)
 
 // 4. Validate Stage 1 & Stage 2 template rendering + GitHub release resolution (mocked)
 {
-  const bootSh = renderBootstrap({ host: 'https://[NEW DOMAIN]', slug: 'mytool', version: 'stable', kind: 'sh' })
+  const bootSh = renderBootstrap({ host: 'https://whynotopen.com', slug: 'mytool', version: 'stable', kind: 'sh' })
   assert.match(bootSh, /WEBI_PKG='mytool'/)
   assert.match(bootSh, /WEBI_VER='stable'/)
   assert.match(bootSh, /\/api\/installers\/\$\{WEBI_PKG\}@\$\{WEBI_VER\}\.sh/)
 
-  const bootPs1 = renderBootstrap({ host: 'https://[NEW DOMAIN]', slug: 'mytool', version: 'v1.2.3', kind: 'ps1' })
+  const bootPs1 = renderBootstrap({ host: 'https://whynotopen.com', slug: 'mytool', version: 'v1.2.3', kind: 'ps1' })
   assert.match(bootPs1, /\$WEBI_PKG = 'mytool'/)
   assert.match(bootPs1, /\$WEBI_VER = 'v1\.2\.3'/)
   assert.match(bootPs1, /Invoke-RestMethod/)
@@ -114,7 +114,7 @@ assert.match(distIndex, /<title>yvtools<\/title>/)
     return new Response('Not Found', { status: 404 })
   }
 
-  const capsSh = parseBootstrapCapabilities('curl/yvtools-bootstrap (os=linux; arch=arm64; formats=tar,zip)', 'sh')
+  const capsSh = parseBootstrapCapabilities('curl/whynotopen-bootstrap (os=linux; arch=arm64; formats=tar,zip)', 'sh')
   const relSh = await resolveRelease({ github_sources: 'yv3000/bunpm', tag_prefix: 'v' }, 'stable', capsSh, 'sh', {}, mockGithubFetch)
   assert.equal(relSh.tag, 'v2.3.9')
   assert.equal(relSh.version, '2.3.9')
@@ -122,7 +122,7 @@ assert.match(distIndex, /<title>yvtools<\/title>/)
 
   const sampleSh = `pkg_install() {\n  webi_extract\n  rm -rf "$WEBI_OPT_DIR"\n}\npkg_post_install() {\n  webi_path_add\n}\n`
   const fullSh = renderInstaller({
-    host: 'https://[NEW DOMAIN]',
+    host: 'https://whynotopen.com',
     slug: 'mytool',
     version: relSh.version,
     tag: relSh.tag,
@@ -134,7 +134,7 @@ assert.match(distIndex, /<title>yvtools<\/title>/)
   assert.match(fullSh, /\.local\/opt\/\$\{WEBI_PKG\}-\$\{WEBI_TAG\}/)
   assert.match(fullSh, /webi_path_add/)
 
-  const capsPs1 = parseBootstrapCapabilities('PowerShell/yvtools-bootstrap (os=windows; arch=amd64; formats=zip)', 'ps1')
+  const capsPs1 = parseBootstrapCapabilities('PowerShell/whynotopen-bootstrap (os=windows; arch=amd64; formats=zip)', 'ps1')
   const relPs1 = await resolveRelease({ github_sources: 'yv3000/bunpm', tag_prefix: 'v' }, 'stable', capsPs1, 'ps1', {}, mockGithubFetch)
   assert.equal(relPs1.pkgUrl, 'https://github.com/yv3000/bunpm/archive/refs/tags/v2.3.9.zip')
 }
@@ -172,7 +172,7 @@ await assert.rejects(
 const xssHtml = injectOgTags(
   '<title>x</title><meta name="description" content="x" /><meta property="og:title" content="x" /><meta property="og:description" content="x" /><meta property="og:url" content="x" />',
   { name: 'mytool', tagline: '"><script>alert(1)</script>' },
-  'https://[NEW DOMAIN]',
+  'https://whynotopen.com',
 )
 assert.equal(xssHtml.includes('<script>alert(1)</script>'), false, 'OG tags must escape HTML')
 assert.match(xssHtml, /&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/)

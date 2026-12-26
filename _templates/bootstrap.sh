@@ -31,10 +31,10 @@ if command -v xz >/dev/null 2>&1; then _formats="${_formats}xz,"; fi
 _formats="${_formats%,}"
 if [ -z "$_formats" ]; then _formats='none'; fi
 
-_ua="curl/yvtools-bootstrap (os=${_os}; arch=${_arch}; formats=${_formats})"
+_ua="curl/whynotopen-bootstrap (os=${_os}; arch=${_arch}; formats=${_formats})"
 _url="${WEBI_HOST}/api/installers/${WEBI_PKG}@${WEBI_VER}.sh"
 
-_tmp="$(mktemp "${TMPDIR:-/tmp}/yvtools.XXXXXX")"
+_tmp="$(mktemp "${TMPDIR:-/tmp}/whynotopen.XXXXXX")"
 trap 'rm -f "$_tmp"' EXIT INT TERM
 
 if command -v curl >/dev/null 2>&1; then

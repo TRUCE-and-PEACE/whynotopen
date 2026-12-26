@@ -78,7 +78,7 @@ function selectAssetUrl(release, ownerRepo, capabilities, kind) {
 
 async function fetchJsonCached(url, env, fetchImpl) {
   const headers = {
-    'User-Agent': '[NEW DOMAIN]/1.0',
+    'User-Agent': 'whynotopen.com/1.0',
     Accept: 'application/vnd.github+json',
   }
   if (env?.GITHUB_TOKEN) {

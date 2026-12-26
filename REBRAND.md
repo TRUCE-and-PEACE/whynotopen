@@ -102,3 +102,4 @@ When you choose your final name (`<NEW_NAME>`, `<NEW_TOOLS_REPO>`) and domain (`
 2. In GitHub → `TRUCE-and-PEACE/<NEW_TOOLS_REPO>` → **Settings → Secrets and variables → Actions**:
    - Add/update repository secret **`CF_DEPLOY_HOOK_URL`** with the copied webhook URL.
    - Now every merged PR in `<NEW_TOOLS_REPO>` will automatically trigger a rebuild on Cloudflare Pages.
+

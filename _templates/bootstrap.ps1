@@ -15,7 +15,7 @@ try {
   elseif ($env:PROCESSOR_ARCHITECTURE -eq 'x86') { $arch = 'x86' }
 }
 
-$ua = "PowerShell/yvtools-bootstrap (os=windows; arch=$arch; formats=zip)"
+$ua = "PowerShell/whynotopen-bootstrap (os=windows; arch=$arch; formats=zip)"
 $url = "$WEBI_HOST/api/installers/$WEBI_PKG@$WEBI_VER.ps1"
 
 $script = Invoke-RestMethod -Uri $url -Headers @{ 'User-Agent' = $ua } -UseBasicParsing

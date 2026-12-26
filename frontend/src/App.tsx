@@ -43,7 +43,7 @@ export default function App() {
       : <NotFound path={path} />
 
   useEffect(() => {
-    document.title = tool ? `${tool.name} · yvtools` : 'yvtools'
+    document.title = tool ? `${tool.name} · whynotopen` : 'whynotopen'
   }, [tool])
 
   return (
@@ -53,10 +53,10 @@ export default function App() {
           <Link to="/" className="mr-auto flex items-center gap-2 font-mono text-[15px] font-semibold">
             <img
               src={dark ? '/logo-dark.jpg' : '/logo-light.jpg'}
-              alt="yvtools"
+              alt="whynotopen"
               className="size-7 rounded-md object-cover"
             />
-            yvtools
+            whynotopen
           </Link>
           <label className="relative flex items-center">
             <span className="sr-only">Search tools</span>
@@ -97,7 +97,7 @@ export default function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 font-mono text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
           <a href={REPO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 hover:text-fg">
-            {Icon.github} github.com/TRUCE-and-PEACE/yvtools
+            {Icon.github} github.com/TRUCE-and-PEACE/whynotopen
           </a>
           <div className="flex items-center gap-5">
             <a href="https://linktr.ee/yv_3000" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-fg">

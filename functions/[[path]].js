@@ -35,8 +35,8 @@ export async function onRequest(context) {
     if (!stripped) {
       const msg =
         kind === 'ps1'
-          ? 'Usage: irm https://[NEW DOMAIN]/<tool> | iex (try: bunpm)'
-          : 'Usage: curl -sS https://[NEW DOMAIN]/<tool> | sh (try: bunpm)'
+          ? 'Usage: irm https://whynotopen.com/<tool> | iex (try: bunpm)'
+          : 'Usage: curl -sS https://whynotopen.com/<tool> | sh (try: bunpm)'
       return new Response(renderErrorScript(kind, msg), {
         status: 400,
         headers: { ...SCRIPT_HEADERS, 'Cache-Control': 'no-store' },

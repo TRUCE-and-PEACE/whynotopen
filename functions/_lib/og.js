@@ -7,12 +7,12 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
-export function injectOgTags(html, tool, origin = 'https://[NEW DOMAIN]') {
+export function injectOgTags(html, tool, origin = 'https://whynotopen.com') {
   if (!tool || typeof tool.name !== 'string') return html
 
   const safeOrigin = String(origin).replace(/\/+$/, '')
   const pageTitle = escapeHtml(`${tool.name} · OG`)
-  const title = escapeHtml(`${tool.name} · [NEW DOMAIN]`)
+  const title = escapeHtml(`${tool.name} · whynotopen.com`)
   const description = escapeHtml(tool.tagline || `${tool.name} one-line installer`)
   const url = escapeHtml(`${safeOrigin}/${tool.name}`)
 
