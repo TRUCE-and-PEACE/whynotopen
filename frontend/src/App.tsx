@@ -66,12 +66,12 @@ export default function App() {
             <img
               src="/logo-light.png"
               alt="WNO"
-              className="size-7 rounded-md object-cover dark:hidden"
+              className={`size-7 rounded-md object-cover ${dark ? 'hidden' : ''}`}
             />
             <img
               src="/logo-dark.png"
               alt="WNO"
-              className="hidden size-7 rounded-md object-cover dark:block"
+              className={`size-7 rounded-md object-cover ${dark ? '' : 'hidden'}`}
             />
             WNO
           </Link>
