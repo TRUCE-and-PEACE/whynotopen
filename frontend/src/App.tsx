@@ -43,7 +43,7 @@ export default function App() {
       : <NotFound path={path} />
 
   useEffect(() => {
-    document.title = tool ? `${tool.name} · whynotopen` : 'whynotopen'
+    document.title = tool ? `${tool.name} · WNO` : 'WNO'
   }, [tool])
 
   return (
@@ -52,11 +52,11 @@ export default function App() {
         <nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-5">
           <Link to="/" className="mr-auto flex items-center gap-2 font-mono text-[15px] font-semibold">
             <img
-              src={dark ? '/logo-dark.jpg' : '/logo-light.jpg'}
-              alt="whynotopen"
+              src={dark ? '/logo-dark.png' : '/logo-light.png'}
+              alt="WNO"
               className="size-7 rounded-md object-cover"
             />
-            whynotopen
+            WNO
           </Link>
           <label className="relative flex items-center">
             <span className="sr-only">Search tools</span>

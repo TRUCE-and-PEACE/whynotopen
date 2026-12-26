@@ -1,11 +1,11 @@
 <div align="center">
 
-# whynotopen.com
+# WNO (whynotopen.com)
 
 ### Zero-sudo, one-line terminal installer platform & catalog
 
 [![Website](https://img.shields.io/badge/live-whynotopen.com-b5f23d?style=flat-square&logo=cloudflarepages&logoColor=black)](https://whynotopen.com)
-[![Tools Registry](https://img.shields.io/badge/tools-og--tools-18181b?style=flat-square&logo=github)](https://github.com/TRUCE-and-PEACE/whynotopen-tools)
+[![Tools Registry](https://img.shields.io/badge/tools-WNO--tools-18181b?style=flat-square&logo=github)](https://github.com/TRUCE-and-PEACE/whynotopen-tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![Zero Sudo](https://img.shields.io/badge/sudo-never%20required-2f7d14?style=flat-square)](#)
 
