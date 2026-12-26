@@ -19,6 +19,18 @@ export default function App() {
     localStorage.theme = dark ? 'dark' : 'light'
   }, [dark])
   useEffect(() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const syncFavicon = () => {
+      const href = mq.matches ? '/logo-dark.png?v=4' : '/logo-light.png?v=4'
+      document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"]').forEach((el) => {
+        el.href = href
+      })
+    }
+    syncFavicon()
+    mq.addEventListener('change', syncFavicon)
+    return () => mq.removeEventListener('change', syncFavicon)
+  }, [])
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) {
@@ -52,9 +64,14 @@ export default function App() {
         <nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-5">
           <Link to="/" className="mr-auto flex items-center gap-2 font-mono text-[15px] font-semibold">
             <img
-              src={dark ? '/logo-dark.png' : '/logo-light.png'}
+              src="/logo-light.png"
               alt="WNO"
-              className="size-7 rounded-md object-cover"
+              className="size-7 rounded-md object-cover dark:hidden"
+            />
+            <img
+              src="/logo-dark.png"
+              alt="WNO"
+              className="hidden size-7 rounded-md object-cover dark:block"
             />
             WNO
           </Link>
