@@ -367,7 +367,13 @@ function buildOgPages(catalog) {
     const html = injectOgTags(baseHtml, tool, 'https://whynotopen.com')
     fs.writeFileSync(path.join(toolDir, 'index.html'), html, 'utf8')
   }
-  console.log(`Generated static OG pages for ${catalog.length} tool(s) in dist/`)
+  const urls = [
+    'https://whynotopen.com/',
+    ...catalog.map((t) => `https://whynotopen.com/${t.name}`),
+  ]
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`
+  fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemap, 'utf8')
+  console.log(`Generated static OG pages & sitemap.xml for ${catalog.length} tool(s) in dist/`)
 }
 
 const ogOnly = process.argv.includes('--og-only')
