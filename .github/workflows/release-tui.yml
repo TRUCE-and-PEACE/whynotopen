@@ -73,5 +73,5 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" dist-tui/* --generate-notes --latest
+        run: gh release create "${GITHUB_REF_NAME}" dist-tui/* --repo "${GITHUB_REPOSITORY}" --generate-notes --latest
 
