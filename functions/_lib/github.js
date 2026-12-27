@@ -179,3 +179,96 @@ export async function resolveRelease(releasesConf, requestedVersion, capabilitie
   return { tag, version, pkgUrl }
 }
 
+const APP_EXTS = {
+  windows: ['.exe', '.msi', '.msix', '.zip'],
+  macos: ['.dmg', '.pkg', '.zip'],
+  linux: ['.appimage', '.deb', '.rpm', '.tar.gz', '.tgz', '.zip'],
+  android: ['.apk', '.aab'],
+}
+
+export function scoreAppAsset(name, platform) {
+  const exts = APP_EXTS[platform]
+  if (!exts) return -1
+  const lower = name.toLowerCase()
+  if (/\.(sha256|sha512|sig|asc|minisig|sbom|json|txt)$/i.test(lower)) return -1
+  const extIdx = exts.findIndex((ext) => lower.endsWith(ext))
+  if (extIdx === -1) return -1
+  let score = (exts.length - extIdx) * 10
+  if (platform === 'windows' && /windows|win64|win32/.test(lower)) score += 5
+  if (platform === 'macos' && /macos|darwin|osx|apple/.test(lower)) score += 5
+  if (platform === 'linux' && /linux/.test(lower)) score += 5
+  if (platform === 'android' && /android|arm64|universal/.test(lower)) score += 5
+  return score
+}
+
+export async function resolveAppDownload(releasesConf, requestedVersion, platform, env = {}, fetchImpl = fetch) {
+  if (!APP_EXTS[platform]) {
+    const err = new Error(`Unsupported platform: ${platform}`)
+    err.status = 400
+    throw err
+  }
+  const ownerRepo = releasesConf?.github_sources
+  if (!ownerRepo || !REPO_RE.test(ownerRepo)) {
+    throw new Error('Invalid github_sources in releases.conf')
+  }
+  const tagPrefix = releasesConf?.tag_prefix ?? 'v'
+  const baseApi = `https://api.github.com/repos/${ownerRepo}/releases`
+
+  let release = null
+  if (requestedVersion === 'stable' || requestedVersion === 'latest') {
+    const latest = await fetchJsonCached(`${baseApi}/latest`, env, fetchImpl)
+    if (latest.status === 200 && latest.data?.tag_name) {
+      release = latest.data
+    } else {
+      const list = await fetchJsonCached(`${baseApi}?per_page=20`, env, fetchImpl)
+      if (list.status === 200 && Array.isArray(list.data)) {
+        release =
+          list.data.find((r) => !r.draft && !r.prerelease) ||
+          list.data.find((r) => !r.draft) ||
+          null
+      }
+    }
+  } else {
+    const candidates = [requestedVersion]
+    if (tagPrefix && !requestedVersion.startsWith(tagPrefix)) {
+      candidates.push(`${tagPrefix}${requestedVersion}`)
+    }
+    for (const candidate of candidates) {
+      const byTag = await fetchJsonCached(`${baseApi}/tags/${encodeURIComponent(candidate)}`, env, fetchImpl)
+      if (byTag.status === 200 && byTag.data?.tag_name) {
+        release = byTag.data
+        break
+      }
+    }
+  }
+
+  if (!release || typeof release.tag_name !== 'string' || !TAG_RE.test(release.tag_name)) {
+    const err = new Error(`Release not found for ${ownerRepo}@${requestedVersion}`)
+    err.status = 404
+    throw err
+  }
+
+  const assets = Array.isArray(release.assets) ? release.assets : []
+  let best = null
+  let bestScore = -1
+  for (const asset of assets) {
+    if (!asset || typeof asset.name !== 'string' || typeof asset.browser_download_url !== 'string') continue
+    const s = scoreAppAsset(asset.name, platform)
+    if (s > bestScore) {
+      bestScore = s
+      best = asset.browser_download_url
+    }
+  }
+
+  if (!best) {
+    const err = new Error(`No ${platform} asset found in ${ownerRepo}@${release.tag_name}`)
+    err.status = 404
+    throw err
+  }
+
+  return {
+    tag: release.tag_name,
+    url: validateDownloadUrl(best),
+  }
+}
+

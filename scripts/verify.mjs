@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url'
 
 import { onRequest as handleRoute } from '../functions/[[path]].js'
 import { onRequestGet as handleInstaller } from '../functions/api/installers/[pkg].js'
+import { onRequestGet as handleDownload } from '../functions/api/download/[pkg].js'
 import { parseToolSpec, validateSlug, validateVersion } from '../functions/_lib/registry.js'
-import { resolveRelease, validateDownloadUrl } from '../functions/_lib/github.js'
+import { resolveAppDownload, resolveRelease, validateDownloadUrl } from '../functions/_lib/github.js'
 import { renderBootstrap, renderInstaller } from '../functions/_lib/installer.js'
 import { parseBootstrapCapabilities } from '../functions/_lib/ua.js'
 import { injectOgTags } from '../functions/_lib/og.js'
@@ -176,5 +177,52 @@ const xssHtml = injectOgTags(
 )
 assert.equal(xssHtml.includes('<script>alert(1)</script>'), false, 'OG tags must escape HTML')
 assert.match(xssHtml, /&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+
+// 6. Direct app download resolver & API handler checks (mocked fetch, no live fake apps required)
+{
+  const mockAppFetch = async () =>
+    new Response(
+      JSON.stringify({
+        tag_name: 'v1.0.0',
+        assets: [
+          { name: 'App-Windows-x64.exe', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Windows-x64.exe' },
+          { name: 'App-macOS-arm64.dmg', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-macOS-arm64.dmg' },
+          { name: 'App-Linux-x86_64.AppImage', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Linux-x86_64.AppImage' },
+          { name: 'App-Android-universal.apk', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Android-universal.apk' },
+          { name: 'App-Windows-x64.exe.sha256', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Windows-x64.exe.sha256' },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )
+
+  for (const [plat, ext] of [
+    ['windows', '.exe'],
+    ['macos', '.dmg'],
+    ['linux', '.AppImage'],
+    ['android', '.apk'],
+  ]) {
+    const resolved = await resolveAppDownload({ github_sources: 'TRUCE-and-PEACE/demo', tag_prefix: 'v' }, 'stable', plat, {}, mockAppFetch)
+    assert.ok(resolved.url.endsWith(ext), `expected ${ext} for ${plat}, got ${resolved.url}`)
+  }
+
+  const badPlat = await handleDownload(
+    { request: new Request('https://example.test/api/download/wno?platform=beos'), params: { pkg: 'wno' }, env: {} },
+    mockAppFetch,
+  )
+  assert.equal(badPlat.status, 400)
+
+  const unknownApp = await handleDownload(
+    { request: new Request('https://example.test/api/download/nope?platform=windows'), params: { pkg: 'nope' }, env: {} },
+    mockAppFetch,
+  )
+  assert.equal(unknownApp.status, 404)
+
+  const okDownload = await handleDownload(
+    { request: new Request('https://example.test/api/download/wno?platform=windows'), params: { pkg: 'wno' }, env: {} },
+    mockAppFetch,
+  )
+  assert.equal(okDownload.status, 302)
+  assert.ok(okDownload.headers.get('Location')?.endsWith('.exe'))
+}
 
 console.log('ALL VERIFICATION CHECKS PASSED')

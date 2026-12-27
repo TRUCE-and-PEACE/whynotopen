@@ -6,3 +6,5 @@ functions/_lib/generated-registry.js
 frontend/public/catalog.json
 .env
 .dev.vars
+tui/wno
+tui/wno.exe

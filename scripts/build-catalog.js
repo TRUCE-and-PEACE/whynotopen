@@ -7,7 +7,13 @@ import { injectOgTags } from '../functions/_lib/og.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
-const DEFAULT_TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/whynotopen-tools.git'
+const DEFAULT_TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/wno-tools.git'
+const APP_SOURCES = [
+  { platform: 'windows', dirEnv: 'WHYNOTOPEN_WINAPP_DIR', repoEnv: 'WHYNOTOPEN_WINAPP_REPO', defaultRepo: 'https://github.com/TRUCE-and-PEACE/wno-winapp.git' },
+  { platform: 'macos', dirEnv: 'WHYNOTOPEN_MACAPP_DIR', repoEnv: 'WHYNOTOPEN_MACAPP_REPO', defaultRepo: 'https://github.com/TRUCE-and-PEACE/wno-macapp.git' },
+  { platform: 'linux', dirEnv: 'WHYNOTOPEN_LINUXAPP_DIR', repoEnv: 'WHYNOTOPEN_LINUXAPP_REPO', defaultRepo: 'https://github.com/TRUCE-and-PEACE/wno-linuxapp.git' },
+  { platform: 'android', dirEnv: 'WHYNOTOPEN_ANDROIDAPP_DIR', repoEnv: 'WHYNOTOPEN_ANDROIDAPP_REPO', defaultRepo: 'https://github.com/TRUCE-and-PEACE/wno-androidapp.git' },
+]
 const SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const REPO_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/
 const RESERVED_DIRS = new Set(['node_modules', 'dist', 'frontend', 'functions', 'scripts'])
@@ -145,18 +151,19 @@ function parseReleasesConf(content) {
   return conf
 }
 
-function resolveToolsSource() {
-  const localDir = process.env.WHYNOTOPEN_TOOLS_DIR?.trim()
+function resolveRepoSource(dirEnv, repoEnv, defaultRepo, tmpPrefix) {
+  const localDir = process.env[dirEnv]?.trim()
   if (localDir) {
     return { dir: path.resolve(localDir), cleanup: () => {} }
   }
 
-  const repoUrl = process.env.WHYNOTOPEN_TOOLS_REPO?.trim() || DEFAULT_TOOLS_REPO
+  const repoUrl = process.env[repoEnv]?.trim() || defaultRepo
+  if (!repoUrl) return null
   if (!/^https:\/\//i.test(repoUrl)) {
-    throw new Error(`WHYNOTOPEN_TOOLS_REPO must be an https:// URL (got: ${repoUrl})`)
+    throw new Error(`${repoEnv} must be an https:// URL (got: ${repoUrl})`)
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'whynotopen-tools-'))
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), tmpPrefix))
   try {
     execFileSync('git', ['clone', '--branch', 'main', repoUrl, tmpDir], {
       stdio: 'pipe',
@@ -170,6 +177,10 @@ function resolveToolsSource() {
     dir: tmpDir,
     cleanup: () => fs.rmSync(tmpDir, { recursive: true, force: true }),
   }
+}
+
+function resolveToolsSource() {
+  return resolveRepoSource('WHYNOTOPEN_TOOLS_DIR', 'WHYNOTOPEN_TOOLS_REPO', DEFAULT_TOOLS_REPO, 'wno-tools-')
 }
 
 function getToolHistory(toolsRoot, slug) {
@@ -192,7 +203,7 @@ function getToolHistory(toolsRoot, slug) {
   }
 }
 
-function collectTools(toolsRoot) {
+function collectTools(toolsRoot, { kind = 'tool', platform } = {}) {
   const entries = fs.readdirSync(toolsRoot, { withFileTypes: true })
   const tools = []
 
@@ -222,6 +233,8 @@ function collectTools(toolsRoot) {
 
     const catalogEntry = {
       name: slug,
+      kind,
+      ...(platform ? { platforms: [platform] } : {}),
       title: String(meta.title || slug),
       tagline: String(meta.tagline || ''),
       version: String(meta.version || 'v1.0.0'),
@@ -246,23 +259,55 @@ function collectTools(toolsRoot) {
       ? fs.readFileSync(installPs1Path, 'utf8').replace(/\r\n/g, '\n')
       : ''
 
-    tools.push({ slug, catalogEntry, releasesConf, installSh, installPs1 })
+    tools.push({
+      slug,
+      catalogEntry,
+      releasesConf,
+      ...(platform ? { platformReleases: { [platform]: releasesConf } } : {}),
+      installSh,
+      installPs1,
+    })
   }
 
   tools.sort((a, b) => a.slug.localeCompare(b.slug))
   return tools
 }
 
+function mergeEntries(existing, next) {
+  const platforms = Array.from(new Set([...(existing.catalogEntry.platforms || []), ...(next.catalogEntry.platforms || [])]))
+  const tags = Array.from(new Set([...(existing.catalogEntry.tags || []), ...(next.catalogEntry.tags || [])]))
+  existing.catalogEntry.platforms = platforms
+  existing.catalogEntry.tags = tags
+  existing.platformReleases = { ...(existing.platformReleases || {}), ...(next.platformReleases || {}) }
+  return existing
+}
+
 function buildCatalog() {
   const source = resolveToolsSource()
   let tools
   try {
-    tools = collectTools(source.dir)
+    tools = collectTools(source.dir, { kind: 'tool' })
   } finally {
     source.cleanup()
   }
 
-  const catalog = tools.map((t) => t.catalogEntry)
+  const appBySlug = new Map()
+  for (const appSource of APP_SOURCES) {
+    const resolved = resolveRepoSource(appSource.dirEnv, appSource.repoEnv, appSource.defaultRepo, `wno-${appSource.platform}app-`)
+    if (!resolved) continue
+    try {
+      const items = collectTools(resolved.dir, { kind: 'app', platform: appSource.platform })
+      for (const item of items) {
+        const existing = appBySlug.get(item.slug)
+        appBySlug.set(item.slug, existing ? mergeEntries(existing, item) : item)
+      }
+    } finally {
+      resolved.cleanup()
+    }
+  }
+
+  const allEntries = [...tools, ...appBySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug))
+  const catalog = allEntries.map((t) => t.catalogEntry)
 
   const publicDir = path.join(ROOT, 'frontend', 'public')
   const srcDir = path.join(ROOT, 'frontend', 'src')
@@ -286,11 +331,12 @@ function buildCatalog() {
   }
 
   const registry = Object.fromEntries(
-    tools.map((t) => [
+    allEntries.map((t) => [
       t.slug,
       {
         meta: t.catalogEntry,
         releasesConf: t.releasesConf,
+        ...(t.platformReleases ? { platformReleases: t.platformReleases } : {}),
         installSh: t.installSh,
         installPs1: t.installPs1,
       },
@@ -303,7 +349,7 @@ export const INSTALLER_TEMPLATES = ${JSON.stringify(templates, null, 2)};
 export const REGISTRY = ${JSON.stringify(registry, null, 2)};
 `
   fs.writeFileSync(path.join(fnLibDir, 'generated-registry.js'), generatedModule, 'utf8')
-  console.log(`Built catalog & registry for ${tools.length} tool(s): ${tools.map((t) => t.slug).join(', ')}`)
+  console.log(`Built catalog & registry for ${allEntries.length} tool(s)/app(s): ${allEntries.map((t) => t.slug).join(', ')}`)
   return catalog
 }
 

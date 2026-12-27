@@ -1,10 +1,13 @@
 import generatedCatalog from './catalog.generated.json'
 
 export type Os = 'macos' | 'linux' | 'windows'
+export type AppPlatform = 'windows' | 'macos' | 'linux' | 'android'
 export type CrossOsMethod = 'npm' | 'pip' | 'uv' | 'cargo' | 'go'
 export type Block = { h?: string; p?: string; code?: string }
 export type Tool = {
   name: string
+  kind?: 'tool' | 'app'
+  platforms?: AppPlatform[]
   title?: string
   tagline: string
   version: string
@@ -25,7 +28,13 @@ export type Tool = {
 export const SITE = 'https://whynotopen.com'
 export const HOST = 'whynotopen.com'
 export const REPO = 'https://github.com/TRUCE-and-PEACE/whynotopen'
-export const TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/whynotopen-tools'
+export const TOOLS_REPO = 'https://github.com/TRUCE-and-PEACE/wno-tools'
+export const APP_REPOS: Record<AppPlatform, string> = {
+  windows: 'https://github.com/TRUCE-and-PEACE/wno-winapp',
+  macos: 'https://github.com/TRUCE-and-PEACE/wno-macapp',
+  linux: 'https://github.com/TRUCE-and-PEACE/wno-linuxapp',
+  android: 'https://github.com/TRUCE-and-PEACE/wno-androidapp',
+}
 
 export const safeUrl = (url: string): string => (/^https?:\/\//i.test(url) ? url : REPO)
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { TOOLS, TOOLS_REPO, getCrossOsMethods, installCmd, type CrossOsMethod, type Os, type Tool } from './data'
+import { APP_REPOS, TOOLS, TOOLS_REPO, getCrossOsMethods, installCmd, type AppPlatform, type CrossOsMethod, type Os, type Tool } from './data'
 import { CommandLine, CopyButton, Empty, Icon, Link, Tabs, Tag, ToolCard } from './ui'
 
 const OS2 = [
@@ -8,13 +8,25 @@ const OS2 = [
 ]
 const guessOs = (): Os => (navigator.userAgent.includes('Win') ? 'windows' : 'macos')
 
+type KindFilter = 'all' | 'tool' | 'app'
+const KIND_TABS: { id: KindFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'tool', label: 'Tools' },
+  { id: 'app', label: 'Apps' },
+]
+
 export function Home({ q, onResetSearch }: { q: string; onResetSearch: () => void }) {
   const [os, setOs] = useState<Os>(guessOs)
+  const [kindFilter, setKindFilter] = useState<KindFilter>('all')
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase()
-    return TOOLS.filter((t) => !s || t.name.includes(s) || t.tagline.toLowerCase().includes(s))
-  }, [q])
+    return TOOLS.filter((t) => {
+      const k = t.kind ?? 'tool'
+      if (kindFilter !== 'all' && k !== kindFilter) return false
+      return !s || t.name.includes(s) || t.tagline.toLowerCase().includes(s)
+    })
+  }, [q, kindFilter])
 
   const heroTool = '<tool>'
   const heroHint = 'Replace <tool> with the package name (without brackets)'
@@ -41,9 +53,12 @@ export function Home({ q, onResetSearch }: { q: string; onResetSearch: () => voi
       </section>
 
       <section id="tools" className="mx-auto max-w-6xl px-5 py-14">
-        <p className="font-mono text-xs text-faint">
-          {list.length} of {TOOLS.length} tools
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs value={kindFilter} onChange={setKindFilter} options={KIND_TABS} size="sm" />
+          <p className="font-mono text-xs text-faint">
+            {list.length} of {TOOLS.length} items
+          </p>
+        </div>
         <div className="mt-4">
           {list.length ? (
             <div className={`grid gap-3 sm:grid-cols-2 ${list.length === 2 || list.length === 4 ? '' : 'lg:grid-cols-3'}`}>
@@ -54,6 +69,29 @@ export function Home({ q, onResetSearch }: { q: string; onResetSearch: () => voi
           ) : (
             <Empty query={q} onReset={q ? onResetSearch : undefined} />
           )}
+        </div>
+      </section>
+
+      <section className="border-t border-line">
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <div className="flex flex-col gap-6 rounded-xl border border-line bg-panel p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-xl">
+              <p className="font-mono text-xs tracking-wider text-accent uppercase">Terminal UI (standalone binary)</p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight">Browse WNO inside your terminal</h2>
+              <p className="mt-1.5 text-sm text-muted">
+                Install <code className="font-mono text-fg">wno</code> once, then run it anywhere. Full mouse &amp; keyboard support — no Go, Rust, or Node runtime required.
+              </p>
+            </div>
+            <div className="w-full max-w-md space-y-2">
+              <CommandLine cmd={installCmd('wno', os)} compact />
+              <div className="flex flex-wrap gap-3 px-1 font-mono text-xs text-muted">
+                <a href={APP_REPOS.windows} target="_blank" rel="noopener noreferrer" className="hover:text-fg">wno-winapp</a>
+                <a href={APP_REPOS.macos} target="_blank" rel="noopener noreferrer" className="hover:text-fg">wno-macapp</a>
+                <a href={APP_REPOS.linux} target="_blank" rel="noopener noreferrer" className="hover:text-fg">wno-linuxapp</a>
+                <a href={APP_REPOS.android} target="_blank" rel="noopener noreferrer" className="hover:text-fg">wno-androidapp</a>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -87,8 +125,21 @@ const OS3 = [
 
 type MethodId = CrossOsMethod | 'shell' | 'bash' | 'zsh' | 'wget' | 'brew'
 
+const PLATFORM_LABEL: Record<AppPlatform, string> = {
+  windows: 'Windows',
+  macos: 'macOS',
+  linux: 'Linux',
+  android: 'Android',
+}
+
 export function Detail({ tool, initialVersion }: { tool: Tool; initialVersion?: string }) {
   const [os, setOs] = useState<Os>(guessOs)
+  const isApp = tool.kind === 'app'
+  const appPlatforms = tool.platforms?.length ? tool.platforms : (['windows', 'macos', 'linux', 'android'] as AppPlatform[])
+  const [appPlatform, setAppPlatform] = useState<AppPlatform>(() => {
+    const g = guessOs()
+    return appPlatforms.includes(g) ? g : appPlatforms[0]
+  })
   const crossMethods = getCrossOsMethods(tool)
   const [method, setMethod] = useState<MethodId>(() => crossMethods[0]?.id ?? 'shell')
   const [version, setVersion] = useState(initialVersion || 'stable')
@@ -182,19 +233,49 @@ export function Detail({ tool, initialVersion }: { tool: Tool; initialVersion?: 
         </div>
       </header>
 
-      <section aria-label="Install" className="mt-10 rounded-xl border border-line bg-panel p-3 sm:p-4">
-        <div className="flex flex-wrap items-center gap-2.5 pb-3">
-          <Tabs value={os} onChange={setOs} options={OS3} size="sm" />
-          <span aria-hidden="true" className="hidden h-5 w-px bg-line sm:block" />
-          <Tabs value={m} onChange={setMethod} options={methods} size="sm" />
-        </div>
-        <CommandLine cmd={cmd} />
-        {(m === 'shell' || m === 'bash' || m === 'zsh' || m === 'wget') && (
+      {isApp ? (
+        <section aria-label="Download" className="mt-10 rounded-xl border border-line bg-panel p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3">
+            <Tabs
+              value={appPlatform}
+              onChange={setAppPlatform}
+              options={appPlatforms.map((p) => ({ id: p, label: PLATFORM_LABEL[p] }))}
+              size="sm"
+            />
+            <a
+              href={`/api/download/${spec}?platform=${appPlatform}`}
+              download
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-4 font-mono text-sm font-semibold text-accent-fg hover:opacity-90"
+            >
+              Download for {PLATFORM_LABEL[appPlatform]}
+            </a>
+          </div>
+          <CommandLine
+            cmd={
+              appPlatform === 'windows'
+                ? `iwr "https://whynotopen.com/api/download/${spec}?platform=windows" -OutFile "$HOME\\Downloads\\${tool.name}-setup.exe"`
+                : `curl -sSL "https://whynotopen.com/api/download/${spec}?platform=${appPlatform}" -LOJ --output-dir ~/Downloads`
+            }
+          />
           <p className="mt-3 px-1 text-xs text-muted">
-            Installs {version === 'stable' ? 'the latest stable release' : `@${version}`} to your home folder. Works in sh, bash, and zsh — no sudo prompt.
+            Direct download via WNO without leaving the page.
           </p>
-        )}
-      </section>
+        </section>
+      ) : (
+        <section aria-label="Install" className="mt-10 rounded-xl border border-line bg-panel p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2.5 pb-3">
+            <Tabs value={os} onChange={setOs} options={OS3} size="sm" />
+            <span aria-hidden="true" className="hidden h-5 w-px bg-line sm:block" />
+            <Tabs value={m} onChange={setMethod} options={methods} size="sm" />
+          </div>
+          <CommandLine cmd={cmd} />
+          {(m === 'shell' || m === 'bash' || m === 'zsh' || m === 'wget') && (
+            <p className="mt-3 px-1 text-xs text-muted">
+              Installs {version === 'stable' ? 'the latest stable release' : `@${version}`} to your home folder. Works in sh, bash, and zsh — no sudo prompt.
+            </p>
+          )}
+        </section>
+      )}
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_320px]">
         <article>

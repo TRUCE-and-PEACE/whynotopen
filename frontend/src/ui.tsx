@@ -151,7 +151,10 @@ export function CommandLine({ cmd, compact }: { cmd: string; compact?: boolean }
 }
 
 export function ToolCard({ tool, os, hover }: { tool: Tool; os: Os; hover?: boolean }) {
-  const cmd = installCmd(tool.name, os)
+  const isApp = tool.kind === 'app'
+  const cmd = isApp
+    ? `curl -sSL whynotopen.com/api/download/${tool.name}?platform=${tool.platforms?.includes(os) ? os : tool.platforms?.[0] ?? 'windows'} -LOJ`
+    : installCmd(tool.name, os)
   return (
     <div className={`group relative flex flex-col gap-4 rounded-xl border bg-panel p-4 transition-colors has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-accent ${hover ? 'border-fg' : 'border-line hover:border-fg'}`}>
       <div className="min-w-0">
@@ -162,12 +165,15 @@ export function ToolCard({ tool, os, hover }: { tool: Tool; os: Os; hover?: bool
               {tool.name}
             </Link>
           </h3>
-          <span className="shrink-0 font-mono text-xs text-faint">{tool.version}</span>
+          <span className="shrink-0 font-mono text-xs text-faint">{isApp ? `app · ${tool.version}` : tool.version}</span>
         </div>
         {tool.tagline && <p className="mt-1 line-clamp-2 text-sm text-muted">{tool.tagline}</p>}
       </div>
-      {tool.tags.length > 0 && (
+      {(tool.tags.length > 0 || (isApp && tool.platforms?.length)) && (
         <div className="flex flex-wrap gap-1.5">
+          {tool.platforms?.map((p) => (
+            <Tag key={`p-${p}`}>{p}</Tag>
+          ))}
           {tool.tags.map((t) => (
             <Tag key={t}>{t}</Tag>
           ))}
@@ -177,7 +183,7 @@ export function ToolCard({ tool, os, hover }: { tool: Tool; os: Os; hover?: bool
         <CommandLine cmd={cmd} compact />
       </div>
       <div className="flex items-center justify-end gap-1 font-mono text-xs text-muted transition-colors group-hover:text-fg">
-        <span>View tool</span>
+        <span>{isApp ? 'Download app' : 'View tool'}</span>
         {Icon.arrow}
       </div>
     </div>
