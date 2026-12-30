@@ -1,5 +1,6 @@
 import { getTool, parseToolSpec } from '../../_lib/registry.js'
 import { resolveAppDownload } from '../../_lib/github.js'
+import { recordDownload } from '../../_lib/db.js'
 
 const VALID_PLATFORMS = new Set(['windows', 'macos', 'linux', 'android'])
 
@@ -35,6 +36,11 @@ export async function onRequestGet(context, fetchImpl = fetch) {
 
   try {
     const resolved = await resolveAppDownload(conf, parsed.version, platform, env, fetchImpl)
+    if (env?.DB) {
+      const task = recordDownload(env.DB, parsed.slug, platform).catch(() => {})
+      if (typeof context.waitUntil === 'function') context.waitUntil(task)
+      else await task
+    }
     return new Response(null, {
       status: 302,
       headers: {

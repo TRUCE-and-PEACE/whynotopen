@@ -2,3 +2,7 @@ name = "whynotopen"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "dist"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "wno-db"
+database_id = "4fa71de1-80da-4b00-afec-c68fe7598eff"

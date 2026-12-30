@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { REPO, TOOLS_REPO, findTool } from './data'
 import { Detail, Home, NotFound } from './pages'
+import { CreatorProfile, Dashboard } from './dashboard'
 import { Icon, Link, go } from './ui'
 
 export default function App() {
@@ -47,16 +48,27 @@ export default function App() {
 
   const slug = path.replace(/^\/+|\/+$/g, '')
   const [toolSlug, rawVer] = slug.split('@')
-  const tool = findTool(toolSlug)
+  const tool = slug && !slug.startsWith('@') && slug !== 'dashboard' ? findTool(toolSlug) : undefined
   const page = !slug
     ? <Home q={q} onResetSearch={() => setQ('')} />
-    : tool
-      ? <Detail key={`${tool.name}@${rawVer || 'stable'}`} tool={tool} initialVersion={rawVer} />
-      : <NotFound path={path} />
+    : slug === 'dashboard'
+      ? <Dashboard />
+      : slug.startsWith('@')
+        ? <CreatorProfile username={slug.slice(1)} />
+        : tool
+          ? <Detail key={`${tool.name}@${rawVer || 'stable'}`} tool={tool} initialVersion={rawVer} />
+          : <NotFound path={path} />
 
   useEffect(() => {
-    document.title = tool ? `${tool.name} · WNO` : 'WNO'
-  }, [tool])
+    document.title =
+      slug === 'dashboard'
+        ? 'Dashboard · WNO'
+        : slug.startsWith('@')
+          ? `${slug} · WNO`
+          : tool
+            ? `${tool.name} · WNO`
+            : 'WNO'
+  }, [tool, slug])
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -91,6 +103,12 @@ export default function App() {
             />
             <kbd className="pointer-events-none absolute right-2 rounded border border-line px-1 font-mono text-xs text-faint">/</kbd>
           </label>
+          <Link
+            to="/dashboard"
+            className="inline-flex h-9 items-center rounded-md border border-line px-3 font-mono text-xs font-medium text-muted hover:border-line-strong hover:text-fg"
+          >
+            Dashboard
+          </Link>
           <a
             href={TOOLS_REPO}
             target="_blank"

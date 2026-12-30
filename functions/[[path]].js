@@ -4,7 +4,7 @@ import { renderBootstrap, renderErrorScript } from './_lib/installer.js'
 import { injectOgTags } from './_lib/og.js'
 
 const PASSTHROUGH_PREFIXES = ['/assets/', '/api/']
-const PASSTHROUGH_EXACT = new Set(['/favicon.png', '/catalog.json', '/robots.txt', '/sitemap.xml'])
+const PASSTHROUGH_EXACT = new Set(['/favicon.png', '/catalog.json', '/analytics.json', '/robots.txt', '/sitemap.xml'])
 
 const SCRIPT_HEADERS = {
   'Content-Type': 'text/plain; charset=utf-8',

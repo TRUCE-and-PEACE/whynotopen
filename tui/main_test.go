@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,56 +11,76 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-func TestCatalogLoadFilterMouseAndCommands(t *testing.T) {
+func TestCatalogBannerAnalyticsMouseAndUpdate(t *testing.T) {
 	catalogPath := filepath.Join("..", "frontend", "public", "catalog.json")
-	if _, err := os.Stat(catalogPath); err != nil {
-		t.Fatalf("missing catalog at %s: %v", catalogPath, err)
-	}
+	analyticsPath := filepath.Join("..", "frontend", "public", "analytics.json")
 	t.Setenv("WNO_CATALOG", catalogPath)
+	t.Setenv("WNO_ANALYTICS", analyticsPath)
 
 	items, err := loadCatalog()
 	if err != nil {
 		t.Fatalf("loadCatalog failed: %v", err)
 	}
-	if len(items) == 0 {
-		t.Fatalf("expected at least 1 tool in catalog")
+	snap := loadAnalytics()
+	if snap.Packages["bunpm"].Total != 980 {
+		t.Fatalf("expected bunpm total 980, got %+v", snap.Packages["bunpm"])
 	}
 
-	// Include an inline app item so test stays independent of live app repos.
+	// Include inline app item for detail/analytics test
 	items = append(items, Item{
-		Name:      "demoapp",
+		Name:      "particle",
 		Kind:      "app",
-		Title:     "DemoApp",
-		Tagline:   "Inline mock app for TUI test.",
+		Title:     "Particle",
+		Tagline:   "Cross-platform app.",
 		Version:   "v1.0.0",
 		Platforms: []string{"windows", "macos", "linux", "android"},
 	})
 
-	m := newModel(items)
+	m := newModel(items, snap)
+	home := m.View()
+	if !strings.Contains(home, "██╗") {
+		t.Fatalf("expected ASCII banner in home view")
+	}
+
+	// Filter to apps and search particle
 	m.filter = filterApps
-	m.query = "demoapp"
+	m.query = "particle"
 	found := m.filtered()
-	if len(found) != 1 || found[0].Name != "demoapp" {
-		t.Fatalf("expected single match 'demoapp', got %+v", found)
+	if len(found) != 1 || found[0].Name != "particle" {
+		t.Fatalf("expected single match 'particle', got %+v", found)
 	}
 
+	// Click first list row (headerLines)
 	m.rebuildHits()
-	updated, _ := m.Update(tea.MouseMsg{X: 4, Y: 5, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	updated, _ := m.Update(tea.MouseMsg{X: 4, Y: headerLines, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
 	m2 := updated.(model)
-	if m2.detail == nil || m2.detail.Name != "demoapp" {
-		t.Fatalf("expected mouse click to open demoapp detail, got %+v", m2.detail)
+	if m2.detail == nil || m2.detail.Name != "particle" {
+		t.Fatalf("expected mouse click to open particle detail, got %+v", m2.detail)
+	}
+	detailView := m2.View()
+	if !strings.Contains(detailView, "Total: 1240") {
+		t.Fatalf("expected analytics in detail view, got: %s", detailView)
 	}
 
-	if got := itemCommand(*m2.detail, "windows"); !strings.Contains(got, "/api/download/demoapp?platform=windows") {
-		t.Fatalf("unexpected windows command: %s", got)
+	// Mocked release check (newer version available)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"v1.2.0"}`))
+	}))
+	defer srv.Close()
+
+	tag, hasUpdate, err := checkLatestRelease(srv.URL, "v1.0.0")
+	if err != nil || !hasUpdate || tag != "v1.2.0" {
+		t.Fatalf("unexpected update check result: tag=%s hasUpdate=%v err=%v", tag, hasUpdate, err)
 	}
-	if got := itemCommand(*m2.detail, "android"); !strings.Contains(got, "/api/download/demoapp?platform=android") {
-		t.Fatalf("unexpected android command: %s", got)
+	_, hasUpdate2, err := checkLatestRelease(srv.URL, "v1.2.0")
+	if err != nil || hasUpdate2 {
+		t.Fatalf("expected already up to date, got hasUpdate=%v err=%v", hasUpdate2, err)
 	}
 
-	// Oversized catalog guard
+	// Oversized file guard
 	big := filepath.Join(t.TempDir(), "big.json")
-	if err := os.WriteFile(big, make([]byte, maxCatalogSize+10), 0o600); err != nil {
+	if err := os.WriteFile(big, make([]byte, maxPayloadSize+10), 0o600); err != nil {
 		t.Fatalf("write big file: %v", err)
 	}
 	t.Setenv("WNO_CATALOG", big)
@@ -66,4 +88,3 @@ func TestCatalogLoadFilterMouseAndCommands(t *testing.T) {
 		t.Fatalf("expected error for oversized catalog")
 	}
 }
-

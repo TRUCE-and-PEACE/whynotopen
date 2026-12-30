@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-30T00:00:00Z",
+  "throughDay": "2026-12-29",
+  "packages": {
+    "particle": {
+      "weekly": 142,
+      "monthly": 580,
+      "total": 1240,
+      "platforms": {
+        "windows": 520,
+        "macos": 280,
+        "linux": 210,
+        "android": 230
+      }
+    },
+    "bunpm": {
+      "weekly": 95,
+      "monthly": 410,
+      "total": 980,
+      "platforms": {
+        "windows": 310,
+        "macos": 340,
+        "linux": 330,
+        "android": 0
+      }
+    }
+  }
+}
+

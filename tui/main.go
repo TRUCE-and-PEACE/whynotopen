@@ -15,9 +15,20 @@ import (
 )
 
 const (
+	appVersion     = "v1.0.0"
 	catalogURL     = "https://whynotopen.com/catalog.json"
-	maxCatalogSize = 5 << 20 // 5 MiB hard cap on fetched catalog JSON
+	analyticsURL   = "https://whynotopen.com/analytics.json"
+	latestRelease  = "https://api.github.com/repos/TRUCE-and-PEACE/whynotopen/releases/latest"
+	maxPayloadSize = 5 << 20 // 5 MiB hard cap
 )
+
+const wnoBanner = `
+██╗    ██╗███╗   ██╗ ██████╗
+██║    ██║████╗  ██║██╔═══██╗
+██║ █╗ ██║██╔██╗ ██║██║   ██║
+██║███╗██║██║╚██╗██║██║   ██║
+╚███╔███╔╝██║ ╚████║╚██████╔╝
+ ╚══╝╚══╝ ╚═╝  ╚═══╝ ╚═════╝`
 
 type Item struct {
 	Name      string   `json:"name"`
@@ -28,6 +39,19 @@ type Item struct {
 	Tags      []string `json:"tags"`
 	Platforms []string `json:"platforms"`
 	Homepage  string   `json:"homepage"`
+}
+
+type PkgStats struct {
+	Weekly    int            `json:"weekly"`
+	Monthly   int            `json:"monthly"`
+	Total     int            `json:"total"`
+	Platforms map[string]int `json:"platforms"`
+}
+
+type AnalyticsSnapshot struct {
+	GeneratedAt string              `json:"generatedAt"`
+	ThroughDay  string              `json:"throughDay"`
+	Packages    map[string]PkgStats `json:"packages"`
 }
 
 func (it Item) effectiveKind() string {
@@ -48,41 +72,100 @@ func defaultPlatform() string {
 	}
 }
 
-func loadCatalog() ([]Item, error) {
-	var data []byte
-	if local := strings.TrimSpace(os.Getenv("WNO_CATALOG")); local != "" {
+func readBounded(r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, maxPayloadSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxPayloadSize {
+		return nil, fmt.Errorf("payload exceeds %d byte limit", maxPayloadSize)
+	}
+	return data, nil
+}
+
+func readSource(envKey, url string) ([]byte, error) {
+	if local := strings.TrimSpace(os.Getenv(envKey)); local != "" {
 		f, err := os.Open(local)
 		if err != nil {
-			return nil, fmt.Errorf("open WNO_CATALOG: %w", err)
+			return nil, fmt.Errorf("open %s: %w", envKey, err)
 		}
 		defer f.Close()
-		data, err = io.ReadAll(io.LimitReader(f, maxCatalogSize+1))
-		if err != nil {
-			return nil, fmt.Errorf("read WNO_CATALOG: %w", err)
-		}
-	} else {
-		client := &http.Client{Timeout: 10 * time.Second}
-		resp, err := client.Get(catalogURL)
-		if err != nil {
-			return nil, fmt.Errorf("fetch catalog: %w", err)
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("catalog HTTP %d", resp.StatusCode)
-		}
-		data, err = io.ReadAll(io.LimitReader(resp.Body, maxCatalogSize+1))
-		if err != nil {
-			return nil, fmt.Errorf("read catalog body: %w", err)
-		}
+		return readBounded(f)
 	}
-	if len(data) > maxCatalogSize {
-		return nil, fmt.Errorf("catalog exceeds %d byte limit", maxCatalogSize)
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return readBounded(resp.Body)
+}
+
+func loadCatalog() ([]Item, error) {
+	data, err := readSource("WNO_CATALOG", catalogURL)
+	if err != nil {
+		return nil, fmt.Errorf("load catalog: %w", err)
 	}
 	var items []Item
 	if err := json.Unmarshal(data, &items); err != nil {
 		return nil, fmt.Errorf("parse catalog JSON: %w", err)
 	}
 	return items, nil
+}
+
+func loadAnalytics() AnalyticsSnapshot {
+	data, err := readSource("WNO_ANALYTICS", analyticsURL)
+	if err != nil {
+		return AnalyticsSnapshot{}
+	}
+	var snap AnalyticsSnapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		return AnalyticsSnapshot{}
+	}
+	return snap
+}
+
+func selfUpdateCmd(platform string) string {
+	if platform == "windows" {
+		return "irm whynotopen.com/wno | iex"
+	}
+	return "curl -sSL whynotopen.com/wno | sh"
+}
+
+func checkLatestRelease(apiURL string, current string) (latest string, hasUpdate bool, err error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, err := http.NewRequest(http.MethodGet, apiURL, nil)
+	if err != nil {
+		return "", false, err
+	}
+	req.Header.Set("User-Agent", "wno-tui/"+current)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", false, fmt.Errorf("release check HTTP %d", resp.StatusCode)
+	}
+	body, err := readBounded(resp.Body)
+	if err != nil {
+		return "", false, err
+	}
+	var rel struct {
+		TagName string `json:"tag_name"`
+	}
+	if err := json.Unmarshal(body, &rel); err != nil {
+		return "", false, err
+	}
+	tag := strings.TrimSpace(rel.TagName)
+	if tag == "" {
+		return "", false, fmt.Errorf("empty tag_name")
+	}
+	return tag, tag != current, nil
 }
 
 func itemCommand(it Item, platform string) string {
@@ -103,13 +186,14 @@ var (
 	mutedColor  = lipgloss.Color("#888888")
 	borderColor = lipgloss.Color("#333333")
 
-	brandStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#000000")).Background(accent).Padding(0, 1)
-	tabActive  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#000000")).Background(accent).Padding(0, 2)
-	rowActive  = lipgloss.NewStyle().Bold(true).Foreground(accent)
-	mutedStyle = lipgloss.NewStyle().Foreground(mutedColor)
-	panelStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(borderColor).Padding(1, 2)
-	btnPrimary = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#000000")).Background(accent).Padding(0, 2)
-	btnGhost   = lipgloss.NewStyle().Foreground(lipgloss.Color("#eeeeee")).Border(lipgloss.RoundedBorder()).BorderForeground(borderColor).Padding(0, 1)
+	bannerStyle = lipgloss.NewStyle().Foreground(accent).Bold(true)
+	brandStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#000000")).Background(accent).Padding(0, 1)
+	tabActive   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#000000")).Background(accent).Padding(0, 2)
+	rowActive   = lipgloss.NewStyle().Bold(true).Foreground(accent)
+	mutedStyle  = lipgloss.NewStyle().Foreground(mutedColor)
+	panelStyle  = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(borderColor).Padding(1, 2)
+	btnPrimary  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#000000")).Background(accent).Padding(0, 2)
+	btnGhost    = lipgloss.NewStyle().Foreground(lipgloss.Color("#eeeeee")).Border(lipgloss.RoundedBorder()).BorderForeground(borderColor).Padding(0, 1)
 )
 
 type filterMode int
@@ -122,6 +206,10 @@ const (
 
 var filterLabels = []string{"All", "Tools", "Apps"}
 
+const (
+	headerLines = 9 // ASCII banner + subtitle + blank + tabs/search + blank + count
+)
+
 type hitRect struct {
 	x, y, w, h int
 	action     string
@@ -130,6 +218,7 @@ type hitRect struct {
 
 type model struct {
 	items     []Item
+	analytics AnalyticsSnapshot
 	filter    filterMode
 	query     string
 	searching bool
@@ -143,13 +232,14 @@ type model struct {
 	hits      []hitRect
 }
 
-func newModel(items []Item) model {
+func newModel(items []Item, analytics AnalyticsSnapshot) model {
 	return model{
-		items:    items,
-		platform: defaultPlatform(),
-		width:    96,
-		height:   28,
-		hits:     make([]hitRect, 0, 32),
+		items:     items,
+		analytics: analytics,
+		platform:  defaultPlatform(),
+		width:     96,
+		height:    32,
+		hits:      make([]hitRect, 0, 32),
 	}
 }
 
@@ -198,7 +288,7 @@ func (m model) platformsForDetail() []string {
 }
 
 func (m *model) rebuildHits() {
-	m.hits = m.hits[:0] // reuse backing array across frames
+	m.hits = m.hits[:0]
 	if m.detail != nil {
 		m.hits = append(m.hits, hitRect{x: 0, y: 2, w: 12, h: 1, action: "back"})
 		x := 0
@@ -213,18 +303,18 @@ func (m *model) rebuildHits() {
 	x := 0
 	for i, lbl := range filterLabels {
 		w := len(lbl) + 4
-		m.hits = append(m.hits, hitRect{x: x, y: 2, w: w, h: 1, action: "tab", arg: i})
+		m.hits = append(m.hits, hitRect{x: x, y: headerLines - 2, w: w, h: 1, action: "tab", arg: i})
 		x += w + 1
 	}
 	list := m.filtered()
 	visible := m.listHeight()
 	for i := 0; i < visible && m.scroll+i < len(list); i++ {
-		m.hits = append(m.hits, hitRect{x: 0, y: 5 + i, w: m.width, h: 1, action: "row", arg: m.scroll + i})
+		m.hits = append(m.hits, hitRect{x: 0, y: headerLines + i, w: m.width, h: 1, action: "row", arg: m.scroll + i})
 	}
 }
 
 func (m model) listHeight() int {
-	h := m.height - 9
+	h := m.height - (headerLines + 4)
 	if h < 5 {
 		return 5
 	}
@@ -305,6 +395,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			break
 		}
+		if k == "u" {
+			m.status = "Update cmd: " + selfUpdateCmd(defaultPlatform())
+			break
+		}
 		if m.detail != nil {
 			switch k {
 			case "esc", "backspace":
@@ -373,9 +467,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m model) View() string {
 	var b strings.Builder
-	b.WriteString(brandStyle.Render("WNO") + " " + mutedStyle.Render("whynotopen.com · tools & apps") + "\n\n")
 
 	if m.detail != nil {
+		b.WriteString(brandStyle.Render("WNO") + " " + mutedStyle.Render("whynotopen.com/"+m.detail.Name+" · "+appVersion) + "\n\n")
 		it := *m.detail
 		b.WriteString(btnGhost.Render("← Back") + "\n\n")
 		title := it.Title
@@ -401,12 +495,18 @@ func (m model) View() string {
 			actionLabel = "Download for " + m.platform
 		}
 		b.WriteString(btnPrimary.Render(actionLabel) + "\n")
+		if stats, ok := m.analytics.Packages[it.Name]; ok {
+			b.WriteString("\n" + mutedStyle.Render(fmt.Sprintf("Downloads (through %s):  7d: %d  ·  30d: %d  ·  Total: %d", m.analytics.ThroughDay, stats.Weekly, stats.Monthly, stats.Total)) + "\n")
+		}
 		if m.status != "" {
 			b.WriteString("\n" + lipgloss.NewStyle().Foreground(accent).Render(m.status) + "\n")
 		}
-		b.WriteString("\n" + mutedStyle.Render("Esc back · ←/→ platform · Enter/Click action · q quit"))
+		b.WriteString("\n" + mutedStyle.Render("Esc back · ←/→ platform · Enter/Click action · u update · q quit"))
 		return b.String()
 	}
+
+	b.WriteString(bannerStyle.Render(strings.TrimPrefix(wnoBanner, "\n")) + "\n")
+	b.WriteString(mutedStyle.Render("  Zero-sudo tools & direct apps · whynotopen.com · "+appVersion) + "\n\n")
 
 	for i, lbl := range filterLabels {
 		if filterMode(i) == m.filter {
@@ -444,11 +544,34 @@ func (m model) View() string {
 	if len(list) == 0 {
 		b.WriteString(mutedStyle.Render("  No matching tools or apps.\n"))
 	}
-	b.WriteString("\n" + mutedStyle.Render("Click/Enter open · Tab filter · / search · ↑/↓ or wheel scroll · q quit"))
+	if m.status != "" {
+		b.WriteString("\n" + lipgloss.NewStyle().Foreground(accent).Render(m.status) + "\n")
+	}
+	b.WriteString("\n" + mutedStyle.Render("Click/Enter open · Tab filter · / search · u update · ↑/↓ wheel scroll · q quit"))
 	return b.String()
 }
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--version", "-v":
+			fmt.Printf("wno %s\n", appVersion)
+			return
+		case "update":
+			tag, hasUpdate, err := checkLatestRelease(latestRelease, appVersion)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "update check failed: %v\n", err)
+				os.Exit(1)
+			}
+			if !hasUpdate {
+				fmt.Printf("wno %s is already up to date.\n", appVersion)
+				return
+			}
+			fmt.Printf("New version available: %s (current: %s)\nRun: %s\n", tag, appVersion, selfUpdateCmd(defaultPlatform()))
+			return
+		}
+	}
+
 	items, err := loadCatalog()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -464,7 +587,8 @@ func main() {
 		}
 		return
 	}
-	p := tea.NewProgram(newModel(items), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	snap := loadAnalytics()
+	p := tea.NewProgram(newModel(items, snap), tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)

@@ -6,6 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { onRequest as handleRoute } from '../functions/[[path]].js'
 import { onRequestGet as handleInstaller } from '../functions/api/installers/[pkg].js'
 import { onRequestGet as handleDownload } from '../functions/api/download/[pkg].js'
+import { onRequestGet as handleNameGet, onRequestPost as handleNamePost } from '../functions/api/names/[slug].js'
+import { onRequestPost as handleMePost } from '../functions/api/auth/me.js'
+import { onRequestGet as handleUserGet } from '../functions/api/users/[username].js'
+import { buildMidnightAnalytics } from '../functions/_lib/db.js'
 import { parseToolSpec, validateSlug, validateVersion } from '../functions/_lib/registry.js'
 import { resolveAppDownload, resolveRelease, validateDownloadUrl } from '../functions/_lib/github.js'
 import { renderBootstrap, renderInstaller } from '../functions/_lib/installer.js'
@@ -178,18 +182,18 @@ const xssHtml = injectOgTags(
 assert.equal(xssHtml.includes('<script>alert(1)</script>'), false, 'OG tags must escape HTML')
 assert.match(xssHtml, /&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
 
-// 6. Direct app download resolver & API handler checks (mocked fetch, no live fake apps required)
+// 6. Validate direct app download API (mocked fetch)
 {
   const mockAppFetch = async () =>
     new Response(
       JSON.stringify({
         tag_name: 'v1.0.0',
         assets: [
-          { name: 'App-Windows-x64.exe', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Windows-x64.exe' },
-          { name: 'App-macOS-arm64.dmg', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-macOS-arm64.dmg' },
-          { name: 'App-Linux-x86_64.AppImage', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Linux-x86_64.AppImage' },
-          { name: 'App-Android-universal.apk', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Android-universal.apk' },
-          { name: 'App-Windows-x64.exe.sha256', browser_download_url: 'https://github.com/TRUCE-and-PEACE/demo/releases/download/v1.0.0/App-Windows-x64.exe.sha256' },
+          { name: 'Particle-Setup-Windows-x64.exe', browser_download_url: 'https://github.com/TRUCE-and-PEACE/particle/releases/download/v1.0.0/Particle-Setup-Windows-x64.exe' },
+          { name: 'Particle-macOS-arm64.dmg', browser_download_url: 'https://github.com/TRUCE-and-PEACE/particle/releases/download/v1.0.0/Particle-macOS-arm64.dmg' },
+          { name: 'Particle-Linux-x86_64.AppImage', browser_download_url: 'https://github.com/TRUCE-and-PEACE/particle/releases/download/v1.0.0/Particle-Linux-x86_64.AppImage' },
+          { name: 'Particle-Android-universal.apk', browser_download_url: 'https://github.com/TRUCE-and-PEACE/particle/releases/download/v1.0.0/Particle-Android-universal.apk' },
+          { name: 'Particle-Setup-Windows-x64.exe.sha256', browser_download_url: 'https://github.com/TRUCE-and-PEACE/particle/releases/download/v1.0.0/Particle-Setup-Windows-x64.exe.sha256' },
         ],
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -201,8 +205,16 @@ assert.match(xssHtml, /&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
     ['linux', '.AppImage'],
     ['android', '.apk'],
   ]) {
-    const resolved = await resolveAppDownload({ github_sources: 'TRUCE-and-PEACE/demo', tag_prefix: 'v' }, 'stable', plat, {}, mockAppFetch)
-    assert.ok(resolved.url.endsWith(ext), `expected ${ext} for ${plat}, got ${resolved.url}`)
+    const res = await handleDownload(
+      {
+        request: new Request(`https://example.test/api/download/wno?platform=${plat}`),
+        params: { pkg: 'wno' },
+        env: {},
+      },
+      mockAppFetch,
+    )
+    assert.equal(res.status, 302, `expected 302 for particle on ${plat}`)
+    assert.ok(res.headers.get('Location')?.endsWith(ext), `expected ${ext} for ${plat}, got ${res.headers.get('Location')}`)
   }
 
   const badPlat = await handleDownload(
@@ -217,12 +229,147 @@ assert.match(xssHtml, /&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
   )
   assert.equal(unknownApp.status, 404)
 
-  const okDownload = await handleDownload(
-    { request: new Request('https://example.test/api/download/wno?platform=windows'), params: { pkg: 'wno' }, env: {} },
-    mockAppFetch,
+  const direct = await resolveAppDownload({ github_sources: 'TRUCE-and-PEACE/particle', tag_prefix: 'v' }, 'stable', 'android', {}, mockAppFetch)
+  assert.equal(direct.tag, 'v1.0.0')
+  assert.ok(direct.url.endsWith('.apk'))
+}
+
+// 7. Validate Auth, Unique Name Claiming, 1/day Profile Edit, Edge-Cached Profile & Midnight Analytics (mock D1)
+{
+  function createMockD1() {
+    const users = new Map()
+    const sessions = new Map()
+    const packages = new Map()
+    const makeStmt = (sql, params = []) => ({
+      bind: (...args) => makeStmt(sql, args),
+      first: async () => {
+        if (sql.includes('FROM sessions s')) {
+          const [token, nowIso] = params
+          const s = sessions.get(token)
+          if (!s || s.expires_at <= nowIso) return null
+          return users.get(s.user_id) || null
+        }
+        if (sql.includes('SELECT slug FROM packages WHERE slug = ?')) return packages.get(params[0]) || null
+        if (sql.includes('FROM users WHERE id = ?')) return users.get(params[0]) || null
+        if (sql.includes('FROM users WHERE username = ?')) {
+          for (const u of users.values()) if (u.username === params[0]) return u
+          return null
+        }
+        return null
+      },
+      all: async () => {
+        if (sql.includes('FROM packages WHERE owner_id = ?')) {
+          return { results: [...packages.values()].filter((p) => p.owner_id === params[0]) }
+        }
+        return { results: [] }
+      },
+      run: async () => {
+        if (sql.startsWith('INSERT INTO packages')) {
+          const [slug, owner_id, kind, repo, created_at] = params
+          packages.set(slug, { slug, owner_id, kind, repo, created_at })
+        } else if (sql.startsWith('UPDATE users SET username = ?')) {
+          const [username, display_name, last_profile_edit, id] = params
+          const u = users.get(id)
+          if (u) users.set(id, { ...u, username, display_name, last_profile_edit })
+        }
+        return { success: true }
+      },
+    })
+    users.set('u1', { id: 'u1', github_id: '1', github_login: 'alice', username: 'alice', display_name: 'Alice', avatar_url: '', last_profile_edit: '', created_at: '2026-12-01' })
+    users.set('u2', { id: 'u2', github_id: '2', github_login: 'bob', username: 'bob', display_name: 'Bob', avatar_url: '', last_profile_edit: '', created_at: '2026-12-01' })
+    sessions.set('tok-alice', { user_id: 'u1', expires_at: '2099-01-01T00:00:00Z' })
+    sessions.set('tok-bob', { user_id: 'u2', expires_at: '2099-01-01T00:00:00Z' })
+    return { prepare: (sql) => makeStmt(sql) }
+  }
+
+  const db = createMockD1()
+
+  // Static slug 'bunpm' must report unavailable
+  const existingCheck = await handleNameGet({ params: { slug: 'bunpm' }, env: { DB: db } })
+  assert.equal((await existingCheck.json()).available, false)
+
+  // Alice claims 'mynewapp' -> 201
+  const c1 = await handleNamePost({
+    request: new Request('https://example.test/api/names/mynewapp', {
+      method: 'POST',
+      headers: { Cookie: 'wno_session=tok-alice', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'app', repo: 'alice/mynewapp' }),
+    }),
+    params: { slug: 'mynewapp' },
+    env: { DB: db },
+  })
+  assert.equal(c1.status, 201)
+
+  // Bob tries 'mynewapp' -> 409 Already taken
+  const c2 = await handleNamePost({
+    request: new Request('https://example.test/api/names/mynewapp', {
+      method: 'POST',
+      headers: { Cookie: 'wno_session=tok-bob', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'app' }),
+    }),
+    params: { slug: 'mynewapp' },
+    env: { DB: db },
+  })
+  assert.equal(c2.status, 409)
+
+  // Bob claims 'mynewapp2' -> 201
+  const c3 = await handleNamePost({
+    request: new Request('https://example.test/api/names/mynewapp2', {
+      method: 'POST',
+      headers: { Cookie: 'wno_session=tok-bob', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'app' }),
+    }),
+    params: { slug: 'mynewapp2' },
+    env: { DB: db },
+  })
+  assert.equal(c3.status, 201)
+
+  // Profile edit: 1st succeeds (200), 2nd same day rejected (429)
+  const p1 = await handleMePost({
+    request: new Request('https://example.test/api/auth/me', {
+      method: 'POST',
+      headers: { Cookie: 'wno_session=tok-alice', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'alice_dev', displayName: 'Alice Dev' }),
+    }),
+    env: { DB: db },
+  })
+  assert.equal(p1.status, 200)
+
+  const p2 = await handleMePost({
+    request: new Request('https://example.test/api/auth/me', {
+      method: 'POST',
+      headers: { Cookie: 'wno_session=tok-alice', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Alice Twice' }),
+    }),
+    env: { DB: db },
+  })
+  assert.equal(p2.status, 429)
+
+  // Public creator profile returns Edge Cache header
+  const prof = await handleUserGet({ params: { username: 'alice_dev' }, env: { DB: db } })
+  assert.equal(prof.status, 200)
+  assert.equal(prof.headers.get('Cache-Control'), 'public, max-age=300')
+  const profData = await prof.json()
+  assert.equal(profData.packages.length, 1)
+  assert.equal(profData.packages[0].slug, 'mynewapp')
+
+  // Midnight analytics excludes today and buckets weekly/monthly/total/OS accurately
+  const snap = buildMidnightAnalytics(
+    [
+      { slug: 'mynewapp', day: '2026-12-30', platform: 'windows', count: 999 }, // today -> excluded
+      { slug: 'mynewapp', day: '2026-12-29', platform: 'windows', count: 10 },
+      { slug: 'mynewapp', day: '2026-12-10', platform: 'android', count: 25 },
+      { slug: 'mynewapp', day: '2026-10-01', platform: 'linux', count: 50 },
+    ],
+    '2026-12-30',
   )
-  assert.equal(okDownload.status, 302)
-  assert.ok(okDownload.headers.get('Location')?.endsWith('.exe'))
+  assert.equal(snap.throughDay, '2026-12-29')
+  assert.deepEqual(snap.packages.mynewapp, {
+    weekly: 10,
+    monthly: 35,
+    total: 85,
+    platforms: { windows: 10, macos: 0, linux: 50, android: 25 },
+  })
 }
 
 console.log('ALL VERIFICATION CHECKS PASSED')
