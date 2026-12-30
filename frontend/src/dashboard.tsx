@@ -232,20 +232,13 @@ export function Dashboard() {
         <p className="mt-2 text-sm text-muted">
           Sign in with GitHub so every tool and app gets a unique <code className="font-mono text-fg">whynotopen.com/&lt;name&gt;</code> URL and daily midnight analytics.
         </p>
-        <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-8 flex justify-center">
           <a
             href="/api/auth/github"
             className="inline-flex h-10 items-center gap-2 rounded-md bg-fg px-5 text-sm font-medium text-bg"
           >
             {Icon.github} Login with GitHub
           </a>
-          <button
-            type="button"
-            onClick={enableSandbox}
-            className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 font-mono text-xs text-muted hover:border-fg hover:text-fg"
-          >
-            Preview Sandbox Mode
-          </button>
         </div>
       </div>
     )
