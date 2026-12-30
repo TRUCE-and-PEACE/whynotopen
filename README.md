@@ -7,6 +7,7 @@
 [![Website](https://img.shields.io/badge/live-whynotopen.com-b5f23d?style=flat-square&logo=cloudflarepages&logoColor=black)](https://whynotopen.com)
 [![Tools Registry](https://img.shields.io/badge/tools-WNO--tools-18181b?style=flat-square&logo=github)](https://github.com/TRUCE-and-PEACE/wno-tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18988/badge)](https://www.bestpractices.dev/projects/18988)
 [![Zero Sudo](https://img.shields.io/badge/sudo-never%20required-2f7d14?style=flat-square)](#)
 
 </div>
