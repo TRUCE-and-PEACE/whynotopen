@@ -8,3 +8,4 @@ If you discover a security vulnerability in **whynotopen.com** or any of its reg
 - Contact the maintainer via [linktr.ee/yv_3000](https://linktr.ee/yv_3000).
 
 Please do not open public issues for undisclosed security vulnerabilities. We aim to acknowledge reports within 48 hours.
+

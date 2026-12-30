@@ -10,3 +10,4 @@ All notable changes to **whynotopen.com (WNO)** are documented in this file.
 - Standalone interactive Terminal UI (`wno`) built in Go + Bubble Tea with mouse/keyboard support.
 - `All | Tools | Apps` catalog filter tabs, platform badges, and SEO metadata (`robots.txt`, `sitemap.xml`).
 - `SECURITY.md` and MIT `LICENSE`.
+
