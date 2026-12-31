@@ -1,4 +1,4 @@
-import { getSessionUser, parseCookie, updateProfileOncePerDay, verifyTurnstile } from '../../_lib/db.js'
+import { getSessionUser, parseCookie, updateProfileOncePerDay } from '../../_lib/db.js'
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -32,10 +32,6 @@ export async function onRequestPost(context) {
     return new Response(JSON.stringify({ error: 'Invalid JSON body' }), { status: 400, headers: JSON_HEADERS })
   }
   try {
-    const ok = await verifyTurnstile(body.turnstileToken, env?.TURNSTILE_SECRET_KEY, request.headers.get('CF-Connecting-IP') || '')
-    if (!ok) {
-      return new Response(JSON.stringify({ error: 'CAPTCHA verification failed' }), { status: 403, headers: JSON_HEADERS })
-    }
     const updated = await updateProfileOncePerDay(env.DB, user.id, {
       username: body.username,
       displayName: body.displayName,

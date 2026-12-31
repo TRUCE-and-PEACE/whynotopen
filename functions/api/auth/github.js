@@ -1,4 +1,4 @@
-import { parseCookie } from '../../_lib/db.js'
+import { parseCookie, verifyTurnstile } from '../../_lib/db.js'
 
 const COOKIE_BASE = 'Path=/; HttpOnly; SameSite=Lax; Secure'
 
@@ -15,8 +15,20 @@ export async function onRequestGet(context, fetchImpl = fetch) {
     })
   }
 
-  // Step 1: redirect user to GitHub OAuth authorize screen
+  // Step 1: verify Turnstile CAPTCHA, then redirect user to GitHub OAuth authorize screen
   if (!code) {
+    const turnstileToken = url.searchParams.get('turnstile') || ''
+    const ok = await verifyTurnstile(
+      turnstileToken,
+      env?.TURNSTILE_SECRET_KEY,
+      request.headers.get('CF-Connecting-IP') || '',
+    )
+    if (!ok) {
+      return new Response('CAPTCHA verification failed', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      })
+    }
     const nonce = crypto.randomUUID()
     const redirectUri = `${url.origin}/api/auth/github`
     const ghUrl = new URL('https://github.com/login/oauth/authorize')

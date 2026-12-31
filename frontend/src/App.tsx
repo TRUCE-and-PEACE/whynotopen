@@ -105,7 +105,11 @@ export default function App() {
           </label>
           <Link
             to="/dashboard"
-            className="inline-flex h-9 items-center rounded-md border border-line px-3 font-mono text-xs font-medium text-muted hover:border-line-strong hover:text-fg"
+            className={`inline-flex h-9 shrink-0 items-center rounded-md border px-3 text-sm font-medium transition-colors ${
+              slug === 'dashboard'
+                ? 'border-line-strong bg-panel text-fg'
+                : 'border-line text-muted hover:border-line-strong hover:text-fg'
+            }`}
           >
             Dashboard
           </Link>
@@ -113,7 +117,7 @@ export default function App() {
             href={TOOLS_REPO}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-fg px-3 text-sm font-medium text-bg"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-fg px-3 text-sm font-medium text-bg transition-opacity hover:opacity-90"
             aria-label="Add a tool on GitHub"
           >
             {Icon.github} <span className="hidden sm:inline">Add a Tool</span>
@@ -122,7 +126,7 @@ export default function App() {
             type="button"
             onClick={() => setDark(!dark)}
             aria-label={`Switch to ${dark ? 'light' : 'dark'} mode`}
-            className="grid size-9 place-items-center rounded-md border border-line text-muted hover:border-line-strong hover:text-fg"
+            className="grid size-9 shrink-0 place-items-center rounded-md border border-line text-muted transition-colors hover:border-line-strong hover:text-fg"
           >
             {dark ? Icon.sun : Icon.moon}
           </button>

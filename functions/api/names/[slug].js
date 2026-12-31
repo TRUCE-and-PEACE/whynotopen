@@ -1,5 +1,5 @@
 import { REGISTRY } from '../../_lib/generated-registry.js'
-import { claimSlug, getSessionUser, isSlugTaken, validateClaimSlug, verifyTurnstile } from '../../_lib/db.js'
+import { claimSlug, getSessionUser, isSlugTaken, validateClaimSlug } from '../../_lib/db.js'
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -36,10 +36,6 @@ export async function onRequestPost(context) {
     body = {}
   }
   try {
-    const ok = await verifyTurnstile(body.turnstileToken, env?.TURNSTILE_SECRET_KEY, request.headers.get('CF-Connecting-IP') || '')
-    if (!ok) {
-      return new Response(JSON.stringify({ error: 'CAPTCHA verification failed' }), { status: 403, headers: JSON_HEADERS })
-    }
     const pkg = await claimSlug(env.DB, user.id, slug, body.kind || 'app', body.repo || '', REGISTRY)
     return new Response(JSON.stringify({ package: pkg }), { status: 201, headers: JSON_HEADERS })
   } catch (err) {
